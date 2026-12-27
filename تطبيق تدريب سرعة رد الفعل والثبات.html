@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تدريب رد الفعل والثبات | MR.CODE</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Cairo', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            background-color: #0f172a;
+        }
+        /* Smooth background transitions for stimulus screen */
+        .stimulus-transition {
+            transition: background-color 0.08s ease-out;
+        }
+        /* Custom range slider styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            background: #334155;
+            height: 0.5rem;
+            border-radius: 9999px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -6px;
+            background-color: #38bdf8;
+            height: 1.25rem;
+            width: 1.25rem;
+            border-radius: 9999px;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+        }
+        @keyframes pulse-fast {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.06); }
+        }
+        .animate-pop {
+            animation: pulse-fast 0.25s ease-out;
+        }
+    </style>
+</head>
+<body class="text-white flex flex-col items-center justify-center relative w-full h-full">
+
+    <!-- ==================== 1. FULL-SCREEN STIMULUS AREA ==================== -->
+    <div id="stimulusScreen" class="fixed inset-0 w-full h-full flex flex-col items-center justify-center bg-slate-900 stimulus-transition z-0">
+        <!-- Main Color Label (High contrast for visibility from a distance) -->
+        <div id="stimulusContent" class="flex flex-col items-center justify-center text-center px-6 hidden">
+            <div id="stimulusIcon" class="mb-4 drop-shadow-2xl">
+                <!-- Dynamic SVG icon injected here -->
+            </div>
+            <h1 id="stimulusTitle" class="text-6xl sm:text-8xl md:text-9xl font-black tracking-wide drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)]">
+                أحمر
+            </h1>
+            <p id="stimulusAction" class="mt-4 text-2xl sm:text-4xl md:text-5xl font-extrabold px-8 py-3 rounded-full bg-black/25 backdrop-blur-sm shadow-lg">
+                اضغط!
+            </p>
+        </div>
+
+        <!-- Countdown Overlay (3, 2, 1) -->
+        <div id="countdownOverlay" class="hidden flex-col items-center justify-center">
+            <span class="text-2xl sm:text-3xl font-bold text-slate-300 mb-2">استعد...</span>
+            <span id="countdownNumber" class="text-8xl sm:text-9xl font-black text-sky-400 drop-shadow-2xl">3</span>
+        </div>
+    </div>
+
+    <!-- ==================== 2. LIVE COUNTER OVERLAY (DURING SESSION) ==================== -->
+    <header id="liveHud" class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 hidden pointer-events-none">
+        <!-- Stats Badges -->
+        <div class="flex flex-wrap items-center gap-2 bg-slate-950/65 backdrop-blur-md px-3 sm:px-4 py-2 rounded-2xl border border-white/15 shadow-xl pointer-events-auto">
+            <div class="flex items-center gap-1.5 text-sm sm:text-base font-bold pl-2 border-l border-white/20">
+                <span class="text-slate-300">الإشارة:</span>
+                <span id="hudSignalCount" class="text-sky-300 font-black">0</span>
+                <span id="hudSignalTarget" class="text-slate-400 text-xs sm:text-sm"></span>
+            </div>
+            <div class="flex items-center gap-1.5 text-sm sm:text-base font-bold pl-2 border-l border-white/20">
+                <span class="text-slate-300">الوقت:</span>
+                <span id="hudElapsedTime" class="text-emerald-300 font-mono">00:00</span>
+            </div>
+            <!-- Individual color counters -->
+            <div class="flex items-center gap-2.5 text-xs sm:text-sm font-bold">
+                <span class="flex items-center gap-1" title="أحمر">
+                    <span class="w-3 h-3 rounded-full bg-red-600 border border-white/60 inline-block"></span>
+                    <span id="countRed">0</span>
+                </span>
+                <span class="flex items-center gap-1" title="أصفر">
+                    <span class="w-3 h-3 rounded-full bg-yellow-400 border border-white/60 inline-block"></span>
+                    <span id="countYellow">0</span>
+                </span>
+                <span class="flex items-center gap-1" title="برتقالي">
+                    <span class="w-3 h-3 rounded-full bg-orange-500 border border-white/60 inline-block"></span>
+                    <span id="countOrange">0</span>
+                </span>
+                <span class="flex items-center gap-1" title="أزرق (ثبات)">
+                    <span class="w-3 h-3 rounded-full bg-blue-600 border border-white/60 inline-block"></span>
+                    <span id="countBlue">0</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- Session Quick Controls -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="btnPause" class="px-4 py-2 rounded-xl bg-slate-950/75 hover:bg-slate-800 border border-white/20 text-white font-bold text-sm sm:text-base shadow-lg backdrop-blur-md transition active:scale-95 flex items-center gap-1.5">
+                <span id="pauseIcon">⏸</span>
+                <span id="pauseText">إيقاف مؤقت</span>
+            </button>
+            <button id="btnStop" class="px-4 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-500 border border-white/20 text-white font-bold text-sm sm:text-base shadow-lg backdrop-blur-md transition active:scale-95">
+                ⏹ إنهاء
+            </button>
+            <button id="btnFullscreenHud" class="p-2.5 rounded-xl bg-slate-950/75 hover:bg-slate-800 border border-white/20 text-white shadow-lg backdrop-blur-md transition active:scale-95" title="ملء الشاشة">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5h-4m4 0v-4m0 4l-5-5"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== 3. START / SETTINGS PANEL ==================== -->
+    <main id="settingsPanel" class="relative z-30 w-full max-w-xl mx-4 bg-slate-900/90 backdrop-blur-xl border border-slate-700/80 rounded-3xl shadow-2xl p-5 sm:p-7 max-h-[94vh] overflow-y-auto">
+        <!-- Header -->
+        <div class="flex items-start justify-between gap-3 mb-5">
+            <div>
+                <h2 class="text-2xl sm:text-3xl font-black text-white">تدريب سرعة رد الفعل</h2>
+                <p class="text-slate-400 text-sm sm:text-base mt-1">
+                    أحمر / أصفر / برتقالي = <span class="text-emerald-400 font-bold">اضغط</span> &nbsp;|&nbsp;
+                    أزرق = <span class="text-blue-400 font-bold">ثبات!</span>
+                </p>
+            </div>
+            <button id="btnFullscreenMain" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition active:scale-95 shrink-0" title="ملء الشاشة">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5h-4m4 0v-4m0 4l-5-5"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Settings Form -->
+        <div class="space-y-4">
+            <!-- 1. Interval Duration -->
+            <div class="bg-slate-800/70 rounded-2xl p-4 border border-slate-700/70">
+                <div class="flex items-center justify-between mb-2">
+                    <label for="intervalSlider" class="font-bold text-slate-100 text-sm sm:text-base">المدة بين الإشارات</label>
+                    <span class="px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 font-black text-sm border border-sky-400/30">
+                        <span id="intervalValue">2.0</span> ثانية
+                    </span>
+                </div>
+                <input id="intervalSlider" type="range" min="1.0" max="3.0" step="0.1" value="2.0" class="w-full">
+                <div class="flex justify-between text-xs text-slate-400 mt-1">
+                    <span>سريع (1.0ث)</span>
+                    <span>متوازن (2.0ث)</span>
+                    <span>بطيء (3.0ث)</span>
+                </div>
+            </div>
+
+            <!-- 2. Random Timing & Sound Toggles -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="flex items-center justify-between bg-slate-800/70 rounded-2xl p-3.5 border border-slate-700/70 cursor-pointer hover:border-slate-600 transition">
+                    <div>
+                        <div class="font-bold text-sm sm:text-base text-white">توقيت عشوائي</div>
+                        <div class="text-xs text-slate-400">تباين ±0.5 ثانية لمنع التوقع</div>
+                    </div>
+                    <input id="toggleRandom" type="checkbox" checked class="w-5 h-5 accent-sky-500 rounded cursor-pointer">
+                </label>
+
+                <label class="flex items-center justify-between bg-slate-800/70 rounded-2xl p-3.5 border border-slate-700/70 cursor-pointer hover:border-slate-600 transition">
+                    <div>
+                        <div class="font-bold text-sm sm:text-base text-white">صوت التنبيه (البيب)</div>
+                        <div class="text-xs text-slate-400">نغمة مختلفة للأزرق</div>
+                    </div>
+                    <input id="toggleSound" type="checkbox" checked class="w-5 h-5 accent-sky-500 rounded cursor-pointer">
+                </label>
+            </div>
+
+            <!-- 3. Blue Inhibitory Stimulus Toggle + Probability -->
+            <div class="bg-slate-800/70 rounded-2xl p-4 border border-slate-700/70">
+                <div class="flex items-center justify-between mb-2">
+                    <label class="flex items-center gap-2.5 cursor-pointer">
+                        <input id="toggleBlue" type="checkbox" checked class="w-5 h-5 accent-blue-500 rounded cursor-pointer">
+                        <span class="font-bold text-sm sm:text-base text-white">تضمين لون الثبات (الأزرق - لا تضغط)</span>
+                    </label>
+                    <span id="blueProbBadge" class="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-black text-xs sm:text-sm border border-blue-400/30">
+                        <span id="blueProbValue">20</span>%
+                    </span>
+                </div>
+                <div id="blueProbContainer" class="mt-2">
+                    <input id="blueProbSlider" type="range" min="10" max="40" step="5" value="20" class="w-full">
+                    <div class="flex justify-between text-xs text-slate-400 mt-1">
+                        <span>نادر (10%)</span>
+                        <span>مثالي (20%)</span>
+                        <span>صعب (40%)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Session Mode -->
+            <div class="bg-slate-800/70 rounded-2xl p-4 border border-slate-700/70">
+                <div class="font-bold text-sm sm:text-base text-white mb-2.5">نظام الجلسة</div>
+                <div class="grid grid-cols-4 gap-2" id="modeButtons">
+                    <button data-mode="0" class="mode-btn py-2.5 rounded-xl font-bold text-xs sm:text-sm border transition bg-sky-600 border-sky-400 text-white shadow-md">
+                        مستمر
+                    </button>
+                    <button data-mode="10" class="mode-btn py-2.5 rounded-xl font-bold text-xs sm:text-sm border transition bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-700">
+                        10 إشارات
+                    </button>
+                    <button data-mode="20" class="mode-btn py-2.5 rounded-xl font-bold text-xs sm:text-sm border transition bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-700">
+                        20 إشارة
+                    </button>
+                    <button data-mode="30" class="mode-btn py-2.5 rounded-xl font-bold text-xs sm:text-sm border transition bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-700">
+                        30 إشارة
+                    </button>
+                </div>
+            </div>
+
+            <!-- Start Button -->
+            <button id="btnStart" class="w-full py-4 rounded-2xl bg-gradient-to-l from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-black text-xl sm:text-2xl shadow-xl shadow-sky-900/40 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                <span>ابدأ التدريب</span>
+                <span>▶</span>
+            </button>
+        </div>
+
+        <!-- Subtle footer credit -->
+        <div class="mt-4 text-center text-xs text-slate-500 font-semibold">
+            MR.CODE — Eng: Abdelrahman Dawood
+        </div>
+    </main>
+
+    <!-- ==================== 4. SESSION SUMMARY MODAL ==================== -->
+    <div id="summaryModal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl">
+            <div class="text-5xl mb-3">🏁</div>
+            <h3 class="text-2xl sm:text-3xl font-black text-white mb-1">انتهت الجلسة!</h3>
+            <p class="text-slate-400 text-sm mb-5">ملخص الإشارات التي ظهرت خلال التدريب</p>
+
+            <div class="grid grid-cols-2 gap-3 mb-5">
+                <div class="bg-slate-800 rounded-2xl p-3 border border-slate-700">
+                    <div class="text-xs text-slate-400">إجمالي الإشارات</div>
+                    <div id="sumTotal" class="text-3xl font-black text-sky-400 mt-1">0</div>
+                </div>
+                <div class="bg-slate-800 rounded-2xl p-3 border border-slate-700">
+                    <div class="text-xs text-slate-400">الوقت المستغرق</div>
+                    <div id="sumTime" class="text-3xl font-black text-emerald-400 mt-1 font-mono">00:00</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2 mb-6">
+                <div class="bg-red-950/60 border border-red-700/50 rounded-xl p-2">
+                    <div class="text-xs text-red-300 font-bold">أحمر</div>
+                    <div id="sumRed" class="text-xl font-black text-white">0</div>
+                </div>
+                <div class="bg-yellow-950/60 border border-yellow-600/50 rounded-xl p-2">
+                    <div class="text-xs text-yellow-300 font-bold">أصفر</div>
+                    <div id="sumYellow" class="text-xl font-black text-white">0</div>
+                </div>
+                <div class="bg-orange-950/60 border border-orange-600/50 rounded-xl p-2">
+                    <div class="text-xs text-orange-300 font-bold">برتقالي</div>
+                    <div id="sumOrange" class="text-xl font-black text-white">0</div>
+                </div>
+                <div class="bg-blue-950/60 border border-blue-600/50 rounded-xl p-2">
+                    <div class="text-xs text-blue-300 font-bold">أزرق</div>
+                    <div id="sumBlue" class="text-xl font-black text-white">0</div>
+                </div>
+            </div>
+
+            <div class="flex gap-3">
+                <button id="btnRestart" class="flex-1 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-base transition active:scale-95">
+                    إعادة الجلسة 🔄
+                </button>
+                <button id="btnBackSettings" class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-base transition active:scale-95">
+                    الإعدادات ⚙️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== CONFIGURATION & DEFINITIONS ====================
+        const STIMULI = {
+            red: {
+                key: 'red',
+                title: 'أحمر',
+                action: 'اضغط!',
+                bgClass: '#dc2626', // High-contrast Red-600
+                textColor: '#ffffff',
+                actionBg: 'rgba(0,0,0,0.28)',
+                icon: `<svg class="w-20 h-20 sm:w-28 sm:h-28 text-white" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            },
+            yellow: {
+                key: 'yellow',
+                title: 'أصفر',
+                action: 'اضغط!',
+                bgClass: '#facc15', // High-contrast Yellow-400
+                textColor: '#0f172a',
+                actionBg: 'rgba(15,23,42,0.16)',
+                icon: `<svg class="w-20 h-20 sm:w-28 sm:h-28 text-slate-900" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            },
+            orange: {
+                key: 'orange',
+                title: 'برتقالي',
+                action: 'اضغط!',
+                bgClass: '#f97316', // High-contrast Orange-500
+                textColor: '#ffffff',
+                actionBg: 'rgba(0,0,0,0.25)',
+                icon: `<svg class="w-20 h-20 sm:w-28 sm:h-28 text-white" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            },
+            blue: {
+                key: 'blue',
+                title: 'أزرق',
+                action: 'ثبات — لا تضغط!',
+                bgClass: '#1d4ed8', // Distinct Blue-700
+                textColor: '#ffffff',
+                actionBg: 'rgba(0,0,0,0.35)',
+                icon: `<svg class="w-20 h-20 sm:w-28 sm:h-28 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>`
+            }
+        };
+
+        const FLASH_GAP_MS = 250; // Neutral dark flash duration between signals so repeated colors are obvious
+
+        // ==================== STATE VARIABLES ====================
+        let sessionActive = false;
+        let sessionPaused = false;
+        let targetCount = 0; // 0 = continuous
+        let totalSignals = 0;
+        let counts = { red: 0, yellow: 0, orange: 0, blue: 0 };
+
+        let nextStepTimer = null;
+        let flashTimer = null;
+        let countdownTimer = null;
+        let elapsedTimer = null;
+        let elapsedSeconds = 0;
+
+        let audioCtx = null;
+
+        // ==================== DOM ELEMENTS ====================
+        const stimulusScreen = document.getElementById('stimulusScreen');
+        const stimulusContent = document.getElementById('stimulusContent');
+        const stimulusIcon = document.getElementById('stimulusIcon');
+        const stimulusTitle = document.getElementById('stimulusTitle');
+        const stimulusAction = document.getElementById('stimulusAction');
+        const countdownOverlay = document.getElementById('countdownOverlay');
+        const countdownNumber = document.getElementById('countdownNumber');
+
+        const settingsPanel = document.getElementById('settingsPanel');
+        const liveHud = document.getElementById('liveHud');
+        const summaryModal = document.getElementById('summaryModal');
+
+        const intervalSlider = document.getElementById('intervalSlider');
+        const intervalValue = document.getElementById('intervalValue');
+        const toggleRandom = document.getElementById('toggleRandom');
+        const toggleSound = document.getElementById('toggleSound');
+        const toggleBlue = document.getElementById('toggleBlue');
+        const blueProbSlider = document.getElementById('blueProbSlider');
+        const blueProbValue = document.getElementById('blueProbValue');
+        const blueProbContainer = document.getElementById('blueProbContainer');
+        const blueProbBadge = document.getElementById('blueProbBadge');
+
+        const hudSignalCount = document.getElementById('hudSignalCount');
+        const hudSignalTarget = document.getElementById('hudSignalTarget');
+        const hudElapsedTime = document.getElementById('hudElapsedTime');
+        const countRed = document.getElementById('countRed');
+        const countYellow = document.getElementById('countYellow');
+        const countOrange = document.getElementById('countOrange');
+        const countBlue = document.getElementById('countBlue');
+
+        const btnStart = document.getElementById('btnStart');
+        const btnPause = document.getElementById('btnPause');
+        const pauseIcon = document.getElementById('pauseIcon');
+        const pauseText = document.getElementById('pauseText');
+        const btnStop = document.getElementById('btnStop');
+        const btnRestart = document.getElementById('btnRestart');
+        const btnBackSettings = document.getElementById('btnBackSettings');
+        const btnFullscreenMain = document.getElementById('btnFullscreenMain');
+        const btnFullscreenHud = document.getElementById('btnFullscreenHud');
+
+        // ==================== WEB AUDIO API (BEEP SOUNDS) ====================
+        function initAudio() {
+            try {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContext();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            } catch (e) {
+                console.warn('Audio API not supported', e);
+            }
+        }
+
+        function playBeep(isInhibitory) {
+            if (!toggleSound.checked || !audioCtx) return;
+            try {
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                if (isInhibitory) {
+                    // Lower double-tone buzz for Blue (No-Go / Hold!)
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.setValueAtTime(180, now + 0.09);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.29);
+                } else {
+                    // Crisp high beep for Red / Yellow / Orange (Go!)
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(780, now);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                }
+            } catch (e) {
+                console.warn('Beep error', e);
+            }
+        }
+
+        // ==================== UI BINDINGS ====================
+        intervalSlider.addEventListener('input', () => {
+            intervalValue.textContent = parseFloat(intervalSlider.value).toFixed(1);
+        });
+
+        blueProbSlider.addEventListener('input', () => {
+            blueProbValue.textContent = blueProbSlider.value;
+        });
+
+        toggleBlue.addEventListener('change', () => {
+            const enabled = toggleBlue.checked;
+            blueProbContainer.classList.toggle('opacity-40', !enabled);
+            blueProbContainer.classList.toggle('pointer-events-none', !enabled);
+            blueProbBadge.classList.toggle('opacity-40', !enabled);
+        });
+
+        // Session mode buttons
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.mode-btn').forEach(b => {
+                    b.classList.remove('bg-sky-600', 'border-sky-400', 'text-white', 'shadow-md');
+                    b.classList.add('bg-slate-900', 'border-slate-700', 'text-slate-300');
+                });
+                btn.classList.add('bg-sky-600', 'border-sky-400', 'text-white', 'shadow-md');
+                btn.classList.remove('bg-slate-900', 'border-slate-700', 'text-slate-300');
+                targetCount = parseInt(btn.getAttribute('data-mode'), 10);
+            });
+        });
+
+        // Fullscreen toggle
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+        btnFullscreenMain.addEventListener('click', toggleFullscreen);
+        btnFullscreenHud.addEventListener('click', toggleFullscreen);
+
+        // ==================== TIME FORMATTING ====================
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = (sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function updateHud() {
+            hudSignalCount.textContent = totalSignals;
+            hudSignalTarget.textContent = targetCount > 0 ? `/ ${targetCount}` : '';
+            hudElapsedTime.textContent = formatTime(elapsedSeconds);
+            countRed.textContent = counts.red;
+            countYellow.textContent = counts.yellow;
+            countOrange.textContent = counts.orange;
+            countBlue.textContent = counts.blue;
+        }
+
+        // ==================== STIMULUS SELECTION ====================
+        function pickNextStimulus() {
+            const includeBlue = toggleBlue.checked;
+            const blueChance = includeBlue ? parseInt(blueProbSlider.value, 10) / 100 : 0;
+
+            if (Math.random() < blueChance) {
+                return STIMULI.blue;
+            }
+            const normalKeys = ['red', 'yellow', 'orange'];
+            const picked = normalKeys[Math.floor(Math.random() * normalKeys.length)];
+            return STIMULI[picked];
+        }
+
+        function getNextDelayMs() {
+            const baseSec = parseFloat(intervalSlider.value);
+            if (!toggleRandom.checked) {
+                return Math.round(baseSec * 1000);
+            }
+            // Random variance ±0.5s (clamped to minimum 0.7s so it stays usable)
+            const variance = (Math.random() - 0.5) * 1.0; // -0.5 to +0.5
+            const finalSec = Math.max(0.7, baseSec + variance);
+            return Math.round(finalSec * 1000);
+        }
+
+        // ==================== CORE SESSION ENGINE ====================
+        function clearAllTimers() {
+            clearTimeout(nextStepTimer);
+            clearTimeout(flashTimer);
+            clearInterval(countdownTimer);
+            clearInterval(elapsedTimer);
+        }
+
+        function startSession() {
+            initAudio();
+            clearAllTimers();
+
+            sessionActive = true;
+            sessionPaused = false;
+            totalSignals = 0;
+            elapsedSeconds = 0;
+            counts = { red: 0, yellow: 0, orange: 0, blue: 0 };
+
+            pauseIcon.textContent = '⏸';
+            pauseText.textContent = 'إيقاف مؤقت';
+
+            settingsPanel.classList.add('hidden');
+            summaryModal.classList.add('hidden');
+            summaryModal.classList.remove('flex');
+            liveHud.classList.remove('hidden');
+            stimulusContent.classList.add('hidden');
+            stimulusScreen.style.backgroundColor = '#0f172a';
+
+            updateHud();
+
+            // 3-second countdown before first stimulus
+            let cd = 3;
+            countdownOverlay.classList.remove('hidden');
+            countdownOverlay.classList.add('flex');
+            countdownNumber.textContent = cd;
+
+            countdownTimer = setInterval(() => {
+                if (sessionPaused) return;
+                cd--;
+                if (cd > 0) {
+                    countdownNumber.textContent = cd;
+                } else {
+                    clearInterval(countdownTimer);
+                    countdownOverlay.classList.add('hidden');
+                    countdownOverlay.classList.remove('flex');
+                    startElapsedTimer();
+                    triggerNextStimulus();
+                }
+            }, 850);
+        }
+
+        function startElapsedTimer() {
+            clearInterval(elapsedTimer);
+            elapsedTimer = setInterval(() => {
+                if (sessionActive && !sessionPaused) {
+                    elapsedSeconds++;
+                    hudElapsedTime.textContent = formatTime(elapsedSeconds);
+                }
+            }, 1000);
+        }
+
+        function triggerNextStimulus() {
+            if (!sessionActive || sessionPaused) return;
+
+            // Check fixed session limit
+            if (targetCount > 0 && totalSignals >= targetCount) {
+                endSession(true);
+                return;
+            }
+
+            // 1. Brief neutral dark flash so repeated colors are unmistakable
+            stimulusContent.classList.add('hidden');
+            stimulusScreen.style.backgroundColor = '#0f172a';
+
+            flashTimer = setTimeout(() => {
+                if (!sessionActive || sessionPaused) return;
+
+                // 2. Display new stimulus
+                const stim = pickNextStimulus();
+                totalSignals++;
+                counts[stim.key]++;
+
+                stimulusScreen.style.backgroundColor = stim.bgClass;
+                stimulusTitle.textContent = stim.title;
+                stimulusTitle.style.color = stim.textColor;
+                stimulusAction.textContent = stim.action;
+                stimulusAction.style.color = stim.textColor;
+                stimulusAction.style.backgroundColor = stim.actionBg;
+                stimulusIcon.innerHTML = stim.icon;
+
+                stimulusContent.classList.remove('hidden');
+                stimulusContent.classList.remove('animate-pop');
+                void stimulusContent.offsetWidth; // trigger reflow for animation
+                stimulusContent.classList.add('animate-pop');
+
+                playBeep(stim.key === 'blue');
+                updateHud();
+
+                // 3. Schedule next change
+                const delayMs = getNextDelayMs();
+                nextStepTimer = setTimeout(() => {
+                    triggerNextStimulus();
+                }, delayMs);
+            }, FLASH_GAP_MS);
+        }
+
+        function togglePause() {
+            if (!sessionActive) return;
+            sessionPaused = !sessionPaused;
+
+            if (sessionPaused) {
+                clearTimeout(nextStepTimer);
+                clearTimeout(flashTimer);
+                pauseIcon.textContent = '▶';
+                pauseText.textContent = 'استمرار';
+                stimulusContent.classList.add('hidden');
+                stimulusScreen.style.backgroundColor = '#1e293b';
+            } else {
+                pauseIcon.textContent = '⏸';
+                pauseText.textContent = 'إيقاف مؤقت';
+                // Resume cleanly with next signal
+                if (countdownOverlay.classList.contains('hidden')) {
+                    triggerNextStimulus();
+                }
+            }
+        }
+
+        function endSession(showSummary = true) {
+            sessionActive = false;
+            sessionPaused = false;
+            clearAllTimers();
+
+            stimulusContent.classList.add('hidden');
+            countdownOverlay.classList.add('hidden');
+            countdownOverlay.classList.remove('flex');
+            liveHud.classList.add('hidden');
+            stimulusScreen.style.backgroundColor = '#0f172a';
+
+            if (showSummary && totalSignals > 0) {
+                document.getElementById('sumTotal').textContent = totalSignals;
+                document.getElementById('sumTime').textContent = formatTime(elapsedSeconds);
+                document.getElementById('sumRed').textContent = counts.red;
+                document.getElementById('sumYellow').textContent = counts.yellow;
+                document.getElementById('sumOrange').textContent = counts.orange;
+                document.getElementById('sumBlue').textContent = counts.blue;
+                summaryModal.classList.remove('hidden');
+                summaryModal.classList.add('flex');
+            } else {
+                settingsPanel.classList.remove('hidden');
+            }
+        }
+
+        // ==================== EVENT LISTENERS ====================
+        btnStart.addEventListener('click', startSession);
+        btnPause.addEventListener('click', togglePause);
+        btnStop.addEventListener('click', () => endSession(true));
+        btnRestart.addEventListener('click', startSession);
+        btnBackSettings.addEventListener('click', () => {
+            summaryModal.classList.add('hidden');
+            summaryModal.classList.remove('flex');
+            settingsPanel.classList.remove('hidden');
+        });
+    </script>
+</body>
+</html>
